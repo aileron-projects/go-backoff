@@ -4,203 +4,147 @@
 
 [![Release](https://img.shields.io/github/v/release/aileron-projects/go-backoff?sort=semver)](https://github.com/aileron-projects/go-backoff/releases)
 [![Reference](https://pkg.go.dev/badge/github.com/aileron-projects/go-backoff.svg)](https://pkg.go.dev/github.com/aileron-projects/go-backoff)
-[![DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/aileron-projects/go-backoff)
 [![Test](https://github.com/aileron-projects/go-backoff/actions/workflows/test.yaml/badge.svg)](https://github.com/aileron-projects/go-backoff/actions/workflows/test.yaml)
-
-[![Insights](https://badgen.net/badge/Insights/open%2Fsource%2Finsights/cyan)](https://deps.dev/go/github.com%2Faileron-projects%2Fgo-backoff)
-[![Insights](https://badgen.net/badge/Insights/OSS%2FInsight/orange)](https://ossinsight.io/analyze/aileron-projects/go-backoff)
+[![Wiki](https://img.shields.io/badge/-DeepWiki-grey?logo=github)](https://deepwiki.com/aileron-projects/go-backoff)
+[![Insights](https://img.shields.io/badge/-OSS%20Insights-grey?logo=github)](https://deps.dev/go/github.com%2Faileron-projects%2Fgo-backoff)
 
 </div>
 
 # go-backoff
 
-**Backoff algorithm implementations for Go.**
+**Backoff algorithm implementations for Go. Zero dependencies.**
 
 ## Features
 
-- Support various backoff algorithms
-- Offset support
-- Jitter support
-- Function retrying
-- Zero dependency
+- Six backoff algorithms: fixed, random, linear, polynomial, exponential, and Fibonacci
+- Offset, upper limit, and jitter support
+- Stateless `Attempt(n)` that returns the n-th duration without sleeping
+- `Retryer` with max retry count, max elapsed time, and `context.Context` support
 
-**Supported backoff algorithms:**
+## Installation
 
-See the [API doc](https://pkg.go.dev/github.com/aileron-projects/go-backoff) for details.
+```sh
+go get github.com/aileron-projects/go-backoff
+```
 
-- **`Fixed backoff`**: *d = interval*
-- **`Random backoff`**: *d = offset + random(limit-offset)*
-- **`Linear backoff`**: *d = offset + coeff * n*
-- **`Polynomial backoff`**: *d = offset + coeff * n^exponent*
-- **`Exponential backoff`**: *d = offset + coeff * base^n*
-- **`Fibonacci backoff`**: *d = offset + coeff * fibonacci(n)*
+Requires Go 1.26 or later (see [go.mod](./go.mod)).
 
-## Usages
+## Quick start
 
-### Basic backoff usage
+### Calculate backoff durations
 
-Instanciate a backoff provider with paramerters.
-The `Attempt(n int)` returns the n-th backoff duration instead of blocking the call.
+Create a backoff from its config. Zero-value fields fall back to defaults,
+so set only the fields you need.
 
 ```go
-// Create a config.
-// All params are optional. Set to override default values.
-linear := &backoff.LinearConfig{
-  Offset: 0 * time.Millisecond,
-  Limit:  200 * time.Millisecond,
-  Coeff:  5 * time.Millisecond,
-  Jitter: backoff.NoJitter,
-}
-
-bo, err := linear.New()
+bo, err := (&backoff.LinearConfig{
+    Coeff: 5 * time.Millisecond,
+    Limit: 20 * time.Millisecond,
+}).New()
 if err != nil {
-  panic(err)
+    log.Fatal(err)
 }
 
-for i := range 11 {
-  d := bo.Attempt(i)
-  fmt.Printf("%03d: %s\n", i, d)
+for n := range 6 {
+    fmt.Println(n, bo.Attempt(n)) // 0s, 5ms, 10ms, 15ms, 20ms, 20ms
 }
-// Output:
-// 000: 0s
-// 001: 5ms
-// 002: 10ms
-// 003: 15ms
-// 004: 20ms
-// 005: 25ms
-// 006: 30ms
-// 007: 35ms
-// 008: 40ms
-// 009: 45ms
-// 010: 50ms
 ```
 
-### Run retryable functions
+`Attempt(n)` returns `0` for `n <= 0`.
 
-The `Retryer` provides running and retrying functions with specified backoff strategy.
-Retry count can be obtained by `RetryCount()`.
-
-Basic usage:
+### Retry a function
 
 ```go
-// Create a new backoff.
-bo, _ := (&backoff.FixedConfig{}).New()
-
-// Create a new retryer with backoff and other params.
-r := backoff.NewRetryer(bo)
-r.MaxRetry = 100
-r.MaxElapsedTime = 0 // No timeout
-
-// Run a retryable function.
-err = r.Run(func(n *backoff.Notify) error {
-  fmt.Println("Retry count:", n.RetryCount())
-  return nil
-})
-```
-
-### Stop retrying with success
-
-Tell retryer to stop retrying using notifier's `Success()`.
-The returned err will always be nil.
-
-See also [ExampleRetryer_success](./example_test.go).
-
-```go
-bo, _ := (&backoff.FixedConfig{}).New()
+bo, err := (&backoff.ExponentialConfig{
+    Coeff:  100 * time.Millisecond,
+    Limit:  10 * time.Second,
+    Jitter: backoff.FullJitter,
+}).New()
+if err != nil {
+    log.Fatal(err)
+}
 
 r := backoff.NewRetryer(bo)
-r.MaxRetry = 10
+r.MaxRetry = 5 // Up to 5 retries (6 calls in total). Default is 0 (no retry).
+r.MaxElapsedTime = 30 * time.Second
 
-err := r.Run(func(n *backoff.Notify) error {
-  count := n.RetryCount()
-  if count == 3 {
-    n.Success() // Tell retryer to stop retrying.
-    return nil
-  }
-  return fmt.Errorf("Err-%d", count)
-})
-```
-
-### Stop retrying with non-success
-
-Tell retryer to stop retrying using notifier's `Stop()`.
-
-See also [ExampleRetryer_stop](./example_test.go).
-
-```go
-bo, _ := (&backoff.FixedConfig{}).New()
-
-r := backoff.NewRetryer(bo)
-r.MaxRetry = 10
-
-err := r.Run(func(n *backoff.Notify) error {
-  count := n.RetryCount()
-  if count == 3 {
-    n.Stop() // Tell retryer to stop retrying.
-    return errors.New("Err-stop")
-  }
-  return fmt.Errorf("Err-%d", count)
-})
-```
-
-### Error handling
-
-Errors from the `Retryer` can be identified like below.
-
-```go
 err = r.RunContext(ctx, func(n *backoff.Notify) error {
-  // Your codes.
-  return nil
+    if err := doSomething(ctx); err != nil {
+        return err // Retried after backoff.Attempt(n.RetryCount()+1).
+    }
+    n.Success() // Stop retrying. RunContext returns nil.
+    return nil
 })
+```
 
-if err != nil {
-  switch {
-  case errors.Is(err, context.Canceled):
-    // Given ctx was canceled.
-    // This won't happen when Run, not RunContext, is used.
-  case errors.Is(err, context.DeadlineExceeded):
-    // Given ctx's deadline was exceeded.
-    // This won't happen when Run, not RunContext, is used.
-  case errors.Is(err, backoff.ErrMaxRetry):
-    // Maximum retry count was reached.
-  case errors.Is(err, backoff.ErrTimeout):
-    // Maximum elapsed time was reached.
-  default:
-    // The retryable function told retryer to stop retrying.
-    // The err contains all errors returned by the retryable function. 
-  }
+The first call runs immediately. The function controls retrying through `*backoff.Notify`:
+
+| Method         | Effect                                                                  |
+| :------------- | :---------------------------------------------------------------------- |
+| `Success()`    | Stop retrying. `RunContext` returns `nil`.                              |
+| `Stop()`       | Stop retrying. `RunContext` returns the errors returned so far, joined. |
+| `RetryCount()` | `0` for the first call, `n` for the n-th retry.                         |
+
+## Algorithms
+
+`n` is the attempt number. `delta` (everything except `offset`) is capped so that
+the result does not exceed `Limit`.
+
+| Algorithm   | Config              | Duration (without jitter)          |
+| :---------- | :------------------ | :--------------------------------- |
+| Fixed       | `FixedConfig`       | `interval`                         |
+| Random      | `RandomConfig`      | `offset + random(limit - offset)`  |
+| Linear      | `LinearConfig`      | `offset + coeff * n`               |
+| Polynomial  | `PolynomialConfig`  | `offset + coeff * n^exponent`      |
+| Exponential | `ExponentialConfig` | `offset + coeff * base^n`          |
+| Fibonacci   | `FibonacciConfig`   | `offset + coeff * fibonacci(n)`    |
+
+See [GoDoc](https://pkg.go.dev/github.com/aileron-projects/go-backoff) for each config's fields,
+defaults, and valid ranges. `New()` returns an error for out-of-range values.
+
+### Jitter
+
+Linear, polynomial, exponential, and Fibonacci accept `Jitter` in `[0.0, 1.0]`:
+
+```txt
+d = offset + (1 - jitter) * delta + random(jitter * delta)
+```
+
+`0.0` is no jitter and `1.0` is full jitter. Predefined constants such as
+`backoff.NoJitter`, `backoff.HalfJitter`, and `backoff.FullJitter` are available.
+
+## Error handling
+
+Errors returned by `Retryer.Run` and `Retryer.RunContext` wrap all errors returned
+by the function, plus the reason retrying ended.
+
+```go
+switch {
+case err == nil:
+    // Success() was called.
+case errors.Is(err, backoff.ErrMaxRetry):
+    // MaxRetry was reached.
+case errors.Is(err, backoff.ErrTimeout):
+    // MaxElapsedTime was reached.
+case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
+    // ctx was done (RunContext only).
+default:
+    // Stop() was called.
 }
 ```
+
+`MaxElapsedTime` and `ctx` are checked only while waiting for the next attempt.
+They do not interrupt a running function.
 
 ## Docs & Examples
 
-- GoDoc: <https://pkg.go.dev/github.com/aileron-projects/go-backoff>
-- Examples:
-  - [example_test.go](./example_test.go)
-  - Fixed backoff: [examples/fixed/](./examples/fixed/)
-  - Random backoff: [examples/random/](./examples/random/)
-  - Linear backoff: [examples/linear/](./examples/linear/)
-  - Polynomial backoff: [examples/polynomial/](./examples/polynomial/)
-  - Exponential backoff: [examples/exponential/](./examples/exponential/)
-  - Fibonacci backoff: [examples/fibonacci/](./examples/fibonacci/)
-  - Retry: [examples/retry/](./examples/retry/)
+- [GoDoc](https://pkg.go.dev/github.com/aileron-projects/go-backoff)
+- [example_test.go](./example_test.go)
+- [examples/](./examples/): one program per algorithm (writes a CSV of durations), and [examples/retry/](./examples/retry/) for `Retryer`
 
-## Benchmarks
-
-Benchmarks of calling `Attempt(10)`.
-
-See [benchmark_test.go](./benchmark_test.go) for test conditions.
-
-```txt
-BenchmarkFixed-8       1000000000    0.6935 ns/op   0 B/op   0 allocs/op
-BenchmarkRandom-8       125753828    9.833  ns/op   0 B/op   0 allocs/op
-BenchmarkLinear-8        84624442   12.98   ns/op   0 B/op   0 allocs/op
-BenchmarkPolynomial-8    32345972   37.23   ns/op   0 B/op   0 allocs/op
-BenchmarkExponential-8   48786039   27.31   ns/op   0 B/op   0 allocs/op
-BenchmarkFibonacci-8    121107502   10.13   ns/op   0 B/op   0 allocs/op
-```
+Benchmarks are in [benchmark_test.go](./benchmark_test.go). Run them with `go test -bench . -benchmem`.
 
 ## References
 
-- <https://github.com/cenkalti/backoff>
-- <https://github.com/avast/retry-go>
+- [cenkalti/backoff](https://github.com/cenkalti/backoff)
+- [avast/retry-go](https://github.com/avast/retry-go)
