@@ -53,6 +53,8 @@ func main() {
 			log.Println("ERROR ErrMaxRetry:", err)
 		case errors.Is(err, backoff.ErrTimeout):
 			log.Println("ERROR ErrTimeout:", err)
+		case errors.Is(err, backoff.ErrStopped):
+			log.Println("ERROR ErrStopped:", err)
 		default:
 			log.Println("ERROR others:", err)
 		}
