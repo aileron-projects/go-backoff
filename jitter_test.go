@@ -26,7 +26,7 @@ func TestWithJitter(t *testing.T) {
 			d := withJitter(NoJitter, math.MaxFloat64, 100)
 			tester.AssertEqual(t, true, d >= 0)
 		})
-		t.Run("max float64 offset w delta", func(t *testing.T) {
+		t.Run("max float64 offset w max delta", func(t *testing.T) {
 			d := withJitter(NoJitter, math.MaxFloat64, math.MaxFloat64)
 			tester.AssertEqual(t, true, d >= 0)
 		})
@@ -48,7 +48,7 @@ func TestWithJitter(t *testing.T) {
 			d := withJitter(FullJitter, math.MaxFloat64, 100)
 			tester.AssertEqual(t, true, d >= 0)
 		})
-		t.Run("max float64 offset w delta", func(t *testing.T) {
+		t.Run("max float64 offset w max delta", func(t *testing.T) {
 			d := withJitter(FullJitter, math.MaxFloat64, math.MaxFloat64)
 			tester.AssertEqual(t, true, d >= 0)
 		})

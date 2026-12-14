@@ -40,7 +40,7 @@ func TestNewRetryer(t *testing.T) {
 		}
 		tester.AssertDeepEqual(t, want, r.backoff.(*Random))
 	})
-	t.Run("nil backoff", func(t *testing.T) {
+	t.Run("non-nil backoff", func(t *testing.T) {
 		want := &Linear{}
 		r := NewRetryer(want)
 		tester.AssertEqual(t, want, r.backoff.(*Linear))

@@ -264,7 +264,7 @@ func TestCheckCommonParams(t *testing.T) {
 		err := checkCommonParams(dummy, dummy, 0, dummy)
 		tester.AssertEqual(t, nil, err)
 	})
-	t.Run("coeff<0", func(t *testing.T) {
+	t.Run("coeff>0", func(t *testing.T) {
 		err := checkCommonParams(dummy, dummy, 1, dummy)
 		tester.AssertEqual(t, nil, err)
 	})

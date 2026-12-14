@@ -276,7 +276,7 @@ func (b *Polynomial) Attempt(n int) time.Duration {
 //
 //	d = offset + coeff * base^n
 //
-// Each field has a zero-value default as described below, so a
+// Each field has a zero-value default as described below, so an
 // ExponentialConfig can be constructed with only the fields that need
 // to differ from the defaults.
 type ExponentialConfig struct {

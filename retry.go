@@ -36,14 +36,14 @@ func (n *Notify) RetryCount() int {
 
 // Stop tells the retryer to stop retrying because the operation
 // cannot succeed by retrying.
-// Use [Success] when the operation has completed successfully.
+// Use [Notify.Success] when the operation has completed successfully.
 func (n *Notify) Stop() {
 	n.stop = true
 }
 
 // Success tells the retryer to stop retrying because the operation
 // has completed successfully.
-// Use [Stop] when the operation should stop retrying without success.
+// Use [Notify.Stop] when the operation should stop retrying without success.
 func (n *Notify) Success() {
 	n.success = true
 }

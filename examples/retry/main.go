@@ -30,7 +30,7 @@ func main() {
 		log.Printf("Hello! It's %d-th retry.\n", notify.RetryCount())
 		random := rand.Float64()
 		switch {
-		case random > 0.9: // 10% suceess
+		case random > 0.9: // 10% success
 			notify.Success()
 			log.Println("NOTIFY success !!")
 		case random > 0.8: // 10% stop with error
