@@ -146,6 +146,21 @@ func TestPolynomialConfig(t *testing.T) {
 		tester.AssertEqualErr(t, &Error{Type: "range"}, err)
 		tester.AssertEqual(t, nil, b)
 	})
+	t.Run("exponent=NaN", func(t *testing.T) {
+		b, err := (&PolynomialConfig{Exponent: math.NaN()}).New()
+		tester.AssertEqualErr(t, &Error{Type: "range"}, err)
+		tester.AssertEqual(t, nil, b)
+	})
+	t.Run("exponent=+Inf", func(t *testing.T) {
+		b, err := (&PolynomialConfig{Exponent: math.Inf(1)}).New()
+		tester.AssertEqualErr(t, &Error{Type: "range"}, err)
+		tester.AssertEqual(t, nil, b)
+	})
+	t.Run("exponent=-Inf", func(t *testing.T) {
+		b, err := (&PolynomialConfig{Exponent: math.Inf(-1)}).New()
+		tester.AssertEqualErr(t, &Error{Type: "range"}, err)
+		tester.AssertEqual(t, nil, b)
+	})
 }
 
 func TestExponentialConfig(t *testing.T) {
@@ -188,6 +203,21 @@ func TestExponentialConfig(t *testing.T) {
 	})
 	t.Run("base<1", func(t *testing.T) {
 		b, err := (&ExponentialConfig{Base: -1}).New()
+		tester.AssertEqualErr(t, &Error{Type: "range"}, err)
+		tester.AssertEqual(t, nil, b)
+	})
+	t.Run("base=NaN", func(t *testing.T) {
+		b, err := (&ExponentialConfig{Base: math.NaN()}).New()
+		tester.AssertEqualErr(t, &Error{Type: "range"}, err)
+		tester.AssertEqual(t, nil, b)
+	})
+	t.Run("base=+Inf", func(t *testing.T) {
+		b, err := (&ExponentialConfig{Base: math.Inf(1)}).New()
+		tester.AssertEqualErr(t, &Error{Type: "range"}, err)
+		tester.AssertEqual(t, nil, b)
+	})
+	t.Run("base=-Inf", func(t *testing.T) {
+		b, err := (&ExponentialConfig{Base: math.Inf(-1)}).New()
 		tester.AssertEqualErr(t, &Error{Type: "range"}, err)
 		tester.AssertEqual(t, nil, b)
 	})
@@ -282,6 +312,10 @@ func TestCheckCommonParams(t *testing.T) {
 	})
 	t.Run("jitter>1", func(t *testing.T) {
 		err := checkCommonParams(dummy, dummy, dummy, 1.1)
+		tester.AssertEqualErr(t, &Error{Type: "range"}, err)
+	})
+	t.Run("jitter=NaN", func(t *testing.T) {
+		err := checkCommonParams(dummy, dummy, dummy, math.NaN())
 		tester.AssertEqualErr(t, &Error{Type: "range"}, err)
 	})
 }
