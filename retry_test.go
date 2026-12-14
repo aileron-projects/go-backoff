@@ -158,4 +158,40 @@ func TestRetryer(t *testing.T) {
 		tester.AssertEqual(t, false, errors.Is(err, ErrMaxRetry))
 		tester.AssertEqual(t, false, errors.Is(err, ErrTimeout))
 	})
+	t.Run("already canceled context", func(t *testing.T) {
+		// Attempt(0) is zero, so the backoff timer races with ctx.Done().
+		// Repeat to make sure ctx always wins.
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		for range 1000 {
+			r := NewRetryer(&Fixed{interval: 10 * time.Millisecond})
+			r.MaxRetry = math.MaxInt
+			counter := 0
+			err := r.RunContext(ctx, func(n *Notify) error {
+				counter++
+				n.Success()
+				return nil
+			})
+			tester.AssertEqual(t, 0, counter)
+			tester.AssertEqualErr(t, context.Canceled, err)
+		}
+	})
+	t.Run("timeout during retryable", func(t *testing.T) {
+		// The timeout expires while the retryable is running, so the short
+		// backoff timer races with the timeout. Repeat to make sure timeout always wins.
+		for range 50 {
+			r := NewRetryer(&Fixed{interval: 1})
+			r.MaxRetry = math.MaxInt
+			r.MaxElapsedTime = time.Millisecond
+			counter := 0
+			err := r.Run(func(n *Notify) error {
+				counter++
+				time.Sleep(3 * time.Millisecond)
+				return io.EOF
+			})
+			tester.AssertEqual(t, 1, counter)
+			tester.AssertEqualErr(t, io.EOF, err)
+			tester.AssertEqualErr(t, ErrTimeout, err)
+		}
+	})
 }
