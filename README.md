@@ -82,7 +82,7 @@ The first call runs immediately. The function controls retrying through `*backof
 | Method         | Effect                                                                  |
 | :------------- | :---------------------------------------------------------------------- |
 | `Success()`    | Stop retrying. `RunContext` returns `nil`.                              |
-| `Stop()`       | Stop retrying. `RunContext` returns the errors returned so far, joined. |
+| `Stop()`       | Stop retrying. `RunContext` returns `ErrStopped` and the errors so far. |
 | `RetryCount()` | `0` for the first call, `n` for the n-th retry.                         |
 
 ## Algorithms
@@ -122,14 +122,14 @@ by the function, plus the reason retrying ended.
 switch {
 case err == nil:
     // Success() was called.
+case errors.Is(err, backoff.ErrStopped):
+    // Stop() was called.
 case errors.Is(err, backoff.ErrMaxRetry):
     // MaxRetry was reached.
 case errors.Is(err, backoff.ErrTimeout):
     // MaxElapsedTime was reached.
 case errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
     // ctx was done (RunContext only).
-default:
-    // Stop() was called.
 }
 ```
 

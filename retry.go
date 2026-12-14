@@ -14,6 +14,9 @@ var (
 	// ErrTimeout is returned by [Retryer.RunContext] when MaxElapsedTime
 	// is reached before the retryable function succeeds.
 	ErrTimeout = errors.New("go-backoff/backoff: max elapsed time reached")
+	// ErrStopped is returned by [Retryer.RunContext] when the retryable
+	// function called [Notify.Stop].
+	ErrStopped = errors.New("go-backoff/backoff: stopped by notify")
 )
 
 // Notify reports the outcome of a retryable function to the retryer.
@@ -80,8 +83,8 @@ func (r *Retryer) Run(retryable func(*Notify) error) error {
 
 // RunContext executes the retryable function with the configured backoff strategy.
 // It returns nil if [Notify.Success] is called.
-// It returns the errors returned by the retryable function joined with
-// [errors.Join] if [Notify.Stop] is called.
+// It returns an error wrapping [ErrStopped] and all errors returned by the
+// retryable function if [Notify.Stop] is called.
 // It returns an error wrapping ctx.Err() and all errors returned so far by the
 // retryable function if ctx is canceled or its deadline is exceeded while
 // waiting for the next attempt.
@@ -138,6 +141,7 @@ func (r *Retryer) RunContext(ctx context.Context, retryable func(*Notify) error)
 		return nil
 	}
 	if notify.stop {
+		errs = append(errs, ErrStopped)
 		return errors.Join(errs...)
 	}
 	errs = append(errs, ErrMaxRetry)

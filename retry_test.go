@@ -76,6 +76,7 @@ func TestRetryer(t *testing.T) {
 		})
 		tester.AssertEqual(t, 3, counter)
 		tester.AssertEqualErr(t, io.EOF, err)
+		tester.AssertEqualErr(t, ErrStopped, err)
 		tester.AssertEqual(t, false, errors.Is(err, ErrMaxRetry))
 		tester.AssertEqual(t, false, errors.Is(err, ErrTimeout))
 	})
@@ -93,6 +94,21 @@ func TestRetryer(t *testing.T) {
 		tester.AssertEqual(t, 3, counter)
 		tester.AssertEqualErr(t, io.ErrUnexpectedEOF, err)
 		tester.AssertEqualErr(t, io.EOF, err)
+		tester.AssertEqualErr(t, ErrStopped, err)
+		tester.AssertEqual(t, false, errors.Is(err, ErrMaxRetry))
+		tester.AssertEqual(t, false, errors.Is(err, ErrTimeout))
+	})
+	t.Run("stop without error", func(t *testing.T) {
+		r := NewRetryer(&Fixed{interval: 10 * time.Millisecond})
+		r.MaxRetry = math.MaxInt
+		counter := 0
+		err := r.Run(func(n *Notify) error {
+			counter++
+			n.Stop()
+			return nil
+		})
+		tester.AssertEqual(t, 1, counter)
+		tester.AssertEqualErr(t, ErrStopped, err)
 		tester.AssertEqual(t, false, errors.Is(err, ErrMaxRetry))
 		tester.AssertEqual(t, false, errors.Is(err, ErrTimeout))
 	})

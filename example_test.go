@@ -212,6 +212,7 @@ func ExampleRetryer_stop() {
 	// Err-1
 	// Err-2
 	// Err-stop
+	// go-backoff/backoff: stopped by notify
 }
 
 func ExampleRetryer_success() {
