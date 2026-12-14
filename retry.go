@@ -111,6 +111,20 @@ func (r *Retryer) RunContext(ctx context.Context, retryable func(*Notify) error)
 			return errors.Join(errs...)
 		}
 
+		// When multiple cases are ready, select picks one at random.
+		// Re-check ctx and timeout so that they take precedence over
+		// an elapsed backoff and the retryable is not run after them.
+		if err := ctx.Err(); err != nil {
+			errs = append(errs, err)
+			return errors.Join(errs...)
+		}
+		select {
+		case <-timeout:
+			errs = append(errs, ErrTimeout)
+			return errors.Join(errs...)
+		default:
+		}
+
 		notify.count = i
 		err := retryable(notify)
 		if err != nil {
