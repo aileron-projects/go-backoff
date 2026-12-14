@@ -136,7 +136,7 @@ type LinearConfig struct {
 	// Zero value (default): 1 second.
 	Coeff time.Duration
 	// Jitter controls how much random fluctuation is added to the
-	// backoff duration, in the range [0.0, 1.0]:
+	// backoff duration, in the range [0.0, 1.0] (NaN is not allowed):
 	//   - 0.0: no jitter
 	//   - 0.5: half jitter
 	//   - 1.0: full jitter
@@ -206,11 +206,11 @@ type PolynomialConfig struct {
 	// Zero value (default): 1 millisecond.
 	Coeff time.Duration
 	// Exponent is the exponent applied to the attempt number n.
-	// Must be >= 0.
+	// Must be finite and >= 0.
 	// Zero value (default): 2.0.
 	Exponent float64
 	// Jitter controls how much random fluctuation is added to the
-	// backoff duration, in the range [0.0, 1.0]:
+	// backoff duration, in the range [0.0, 1.0] (NaN is not allowed):
 	//   - 0.0: no jitter
 	//   - 0.5: half jitter
 	//   - 1.0: full jitter
@@ -236,8 +236,8 @@ func (c *PolynomialConfig) New() (*Polynomial, error) {
 	if err := checkCommonParams(offset, limit, coeff, jitter); err != nil {
 		return nil, err
 	}
-	if exponent < 0 {
-		return nil, rangeError("expect exponent>=0. got " + fmt.Sprint(exponent))
+	if exponent < 0 || math.IsNaN(exponent) || math.IsInf(exponent, 0) {
+		return nil, rangeError("expect finite exponent>=0. got " + fmt.Sprint(exponent))
 	}
 	return &Polynomial{
 		offset:   float64(offset),
@@ -293,11 +293,11 @@ type ExponentialConfig struct {
 	// Zero value (default): 1 millisecond.
 	Coeff time.Duration
 	// Base is the base number applied to the attempt number n.
-	// Must be >= 1.
+	// Must be finite and >= 1.
 	// Zero value (default): 2.0.
 	Base float64
 	// Jitter controls how much random fluctuation is added to the
-	// backoff duration, in the range [0.0, 1.0]:
+	// backoff duration, in the range [0.0, 1.0] (NaN is not allowed):
 	//   - 0.0: no jitter
 	//   - 0.5: half jitter
 	//   - 1.0: full jitter
@@ -323,8 +323,8 @@ func (c *ExponentialConfig) New() (*Exponential, error) {
 	if err := checkCommonParams(offset, limit, coeff, jitter); err != nil {
 		return nil, err
 	}
-	if base < 1 {
-		return nil, rangeError("expect base>=1. got " + fmt.Sprint(base))
+	if base < 1 || math.IsNaN(base) || math.IsInf(base, 0) {
+		return nil, rangeError("expect finite base>=1. got " + fmt.Sprint(base))
 	}
 	return &Exponential{
 		offset:   float64(offset),
@@ -380,7 +380,7 @@ type FibonacciConfig struct {
 	// Zero value (default): 1 millisecond.
 	Coeff time.Duration
 	// Jitter controls how much random fluctuation is added to the
-	// backoff duration, in the range [0.0, 1.0]:
+	// backoff duration, in the range [0.0, 1.0] (NaN is not allowed):
 	//   - 0.0: no jitter
 	//   - 0.5: half jitter
 	//   - 1.0: full jitter
@@ -436,7 +436,7 @@ const dummy = 1
 //   - offset < 0
 //   - limit < offset
 //   - coeff < 0
-//   - jitter < 0 || jitter > 1
+//   - jitter < 0 || jitter > 1 || jitter is NaN
 func checkCommonParams(offset, limit, coeff time.Duration, jitter float64) error {
 	if offset < 0 {
 		return rangeError("expect offset>=0. got " + offset.String())
@@ -447,7 +447,7 @@ func checkCommonParams(offset, limit, coeff time.Duration, jitter float64) error
 	if coeff < 0 {
 		return rangeError("expect coeff>=0. got " + coeff.String())
 	}
-	if jitter < 0 || jitter > 1 {
+	if jitter < 0 || jitter > 1 || math.IsNaN(jitter) {
 		return rangeError("expect 0<=jitter<=1. got " + fmt.Sprint(jitter))
 	}
 	return nil
